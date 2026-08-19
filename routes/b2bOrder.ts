@@ -16,7 +16,53 @@ import * as utils from '../lib/utils'
 export function b2bOrder () {
   return ({ body }: Request, res: Response, next: NextFunction) => {
     if (utils.isChallengeEnabled(challenges.rceChallenge) || utils.isChallengeEnabled(challenges.rceOccupyChallenge)) {
-      const orderLinesData = body.orderLinesData || ''
+      let orderLinesData = body.orderLinesData || ''
+      if (typeof orderLinesData !== 'string') {
+        orderLinesData = String(orderLinesData)
+      }
+
+      const dangerousPatterns = [
+        /constructor/i,
+        /prototype/i,
+        /__proto__/i,
+        /process/i,
+        /require/i,
+        /global/i,
+        /Function/i,
+        /exec/i,
+        /spawn/i,
+        /child_process/i,
+        /mainModule/i,
+        /eval/i,
+        /Reflect/i,
+        /Proxy/i,
+        /Object/i,
+        /fs/i,
+        /os/i,
+        /path/i,
+        /vm/i,
+        /system/i,
+        /shell/i,
+        /bash/i,
+        /sh\b/i,
+        /this/i,
+        /self/i,
+        /globalThis/i,
+        /window/i,
+        /parent/i,
+        /\[/,
+        /\]/,
+        /'/,
+        /"/,
+        /`/,
+        /\\/
+      ]
+
+      if (dangerousPatterns.some(pattern => pattern.test(orderLinesData))) {
+        next(new Error('Blocked potential sandbox escape or remote code execution attempt.'))
+        return
+      }
+
       try {
         const sandbox = { safeEval, orderLinesData }
         vm.createContext(sandbox)
